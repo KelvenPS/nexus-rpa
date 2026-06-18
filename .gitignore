@@ -1,0 +1,102 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.yarn/
+.npm/
+
+# Build outputs
+dist/
+build/
+.out/
+.next/
+coverage/
+
+# Vite / frontend
+apps/frontend/dist/
+apps/frontend/node_modules/
+apps/frontend/.vite/
+apps/frontend/.turbo/
+
+# Backend
+apps/backend/dist/
+apps/backend/node_modules/
+
+# Agent
+apps/agent/dist/
+apps/agent/build/
+apps/agent/node_modules/
+apps/agent/__pycache__/
+apps/agent/.venv/
+apps/agent/venv/
+apps/agent/env/
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Database / local storage
+*.sqlite
+*.sqlite3
+*.db
+.prisma/
+tmp/
+temp/
+
+# Docker / runtime
+docker-data/
+data/
+uploads/
+downloads/
+screenshots/
+recordings/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editors
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+.idea/
+*.swp
+*.swo
+
+# TypeScript
+*.tsbuildinfo
+
+# Cache
+.cache/
+.turbo/
+.parcel-cache/
+eslintcache
+
+# Test artifacts
+playwright-report/
+test-results/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets / certificates
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12

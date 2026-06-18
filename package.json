@@ -1,0 +1,21 @@
+{
+  "name": "nexus-rpa",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma visual de automação RPA com builder de fluxos, execução em agents, logs em tempo real e deploy via Docker.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w apps/backend\" \"npm run dev -w apps/frontend\"",
+    "dev:frontend": "npm run dev -w apps/frontend",
+    "dev:backend": "npm run dev -w apps/backend",
+    "dev:agent": "npm run dev -w apps/agent",
+    "build": "npm run build -w apps/frontend && npm run build -w apps/backend",
+    "start": "npm run start -w apps/backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
