@@ -13,7 +13,10 @@
     "dev:backend": "npm run dev -w apps/backend",
     "dev:agent": "npm run dev -w apps/agent",
     "build": "npm run build -w apps/frontend && npm run build -w apps/backend",
-    "start": "npm run start -w apps/backend"
+    "start": "npm run start -w apps/backend",
+    "db:migrate": "npm run prisma:migrate -w apps/backend",
+    "db:seed": "npm run prisma:seed -w apps/backend",
+    "db:studio": "npm run prisma:studio -w apps/backend"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

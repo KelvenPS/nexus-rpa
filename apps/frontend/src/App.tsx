@@ -12,10 +12,7 @@ function App() {
         <Route element={<AppShell />}>
           <Route path="/" element={<Navigate to="/robots" replace />} />
           <Route path="/robots" element={<RobotsPage />} />
-          <Route
-            path="/robots/:robotId/builder"
-            element={<BuilderPage />}
-          />
+          <Route path="/robots/:robotId/builder" element={<BuilderPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

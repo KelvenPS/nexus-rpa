@@ -1,11 +1,13 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
+import { prisma } from "../plugins/prisma";
 
-export async function healthRoutes(app: FastifyInstance) {
-  app.get("/", async () => {
-    return {
-      status: "ok",
-      service: "nexus-rpa-backend",
-      timestamp: new Date().toISOString(),
-    };
+export const healthRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.get("/", async () => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return { status: "ok", db: "connected", timestamp: new Date().toISOString() };
+    } catch (e) {
+      return { status: "degraded", db: "disconnected", timestamp: new Date().toISOString() };
+    }
   });
-}
+};

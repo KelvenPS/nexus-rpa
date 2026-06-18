@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+enum RobotStatus {
+  ACTIVE
+  INACTIVE
+  DRAFT
+}
+
+enum FlowStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ExecutionStatus {
+  QUEUED
+  RUNNING
+  SUCCESS
+  ERROR
+  CANCELLED
+}
+
+enum ExecutionLogStatus {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+enum AgentStatus {
+  ONLINE
+  OFFLINE
+  BUSY
+}
+
+enum ActionCategory {
+  START
+  BROWSER
+  DESKTOP
+  CONTROL
+  DATA
+  FILE
+  EMAIL
+  SYSTEM
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  role      UserRole @default(ADMIN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  robots Robot[]
+}
+
+model Robot {
+  id          String      @id @default(uuid())
+  name        String
+  slug        String      @unique
+  description String?
+  status      RobotStatus @default(DRAFT)
+  environment String      @default("development")
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  createdBy  User?       @relation(fields: [createdById], references: [id])
+  flows      Flow[]
+  executions Execution[]
+}
+
+model Flow {
+  id          String     @id @default(uuid())
+  robotId     String
+  name        String
+  version     String     @default("1.0.0")
+  status      FlowStatus @default(DRAFT)
+  nodesJson   Json       @default("[]")
+  edgesJson   Json       @default("[]")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  publishedAt DateTime?
+
+  robot      Robot       @relation(fields: [robotId], references: [id], onDelete: Cascade)
+  executions Execution[]
+}
+
+model ActionDefinition {
+  id             String         @id @default(uuid())
+  type           String         @unique
+  name           String
+  description    String?
+  category       ActionCategory
+  icon           String?
+  defaultConfig  Json?
+  inputSchema    Json?
+  outputSchema   Json?
+  isEnabled      Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model Execution {
+  id           String          @id @default(uuid())
+  robotId      String
+  flowId       String
+  status       ExecutionStatus @default(QUEUED)
+  agentId      String?
+  agentName    String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  durationMs   Int?
+  errorMessage String?
+  createdAt    DateTime        @default(now())
+
+  robot Robot  @relation(fields: [robotId], references: [id], onDelete: Cascade)
+  flow  Flow   @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  agent Agent? @relation(fields: [agentId], references: [id])
+
+  logs ExecutionLog[]
+}
+
+model ExecutionLog {
+  id            String             @id @default(uuid())
+  executionId   String
+  nodeId        String?
+  nodeTitle     String?
+  actionType    String?
+  status        ExecutionLogStatus @default(INFO)
+  message       String
+  inputJson     Json?
+  outputJson    Json?
+  screenshotUrl String?
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  durationMs    Int?
+  createdAt     DateTime           @default(now())
+
+  execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+}
+
+model Agent {
+  id               String      @id @default(uuid())
+  name             String
+  hostname         String      @unique
+  status           AgentStatus @default(OFFLINE)
+  version          String?
+  os               String?
+  arch             String?
+  cpuUsage         Float?
+  memoryUsage      Float?
+  totalMemoryMb    Int?
+  freeMemoryMb     Int?
+  capabilitiesJson Json?
+  lastHeartbeatAt  DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  executions Execution[]
+}
+
+model Credential {
+  id             String   @id @default(uuid())
+  name           String
+  type           String
+  environment    String   @default("development")
+  encryptedValue String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
