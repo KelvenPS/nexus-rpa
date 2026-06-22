@@ -1,67 +1,88 @@
 import type { FastifyPluginAsync } from "fastify";
-import { prisma } from "../plugins/prisma";
-import { validateActionConfig } from "../domain/actions/validators";
+import { FlowsService } from "../services/flows.service";
+import { saveFlowSchema } from "../schemas/flows.schema";
 
 export const flowRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/robot/:robotId", async (request) => {
+  // Proteger todas as rotas de fluxos
+  fastify.addHook("preHandler", fastify.authenticate);
+
+  // GET /robots/:robotId/flows
+  fastify.get("/robots/:robotId/flows", async (request, reply) => {
     const { robotId } = request.params as { robotId: string };
-    const robot = await prisma.robot.findFirst({
-      where: { OR: [{ id: robotId }, { slug: robotId }] }
-    });
-    if (!robot) return [];
-    return prisma.flow.findMany({
-      where: { robotId: robot.id },
-      orderBy: { createdAt: 'desc' }
-    });
+    try {
+      return await FlowsService.listFlowsByRobot(robotId);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
   });
 
-  fastify.get("/:flowId", async (request, reply) => {
-    const { flowId } = request.params as { flowId: string };
-    const flow = await prisma.flow.findUnique({ where: { id: flowId } });
-    if (!flow) return reply.status(404).send({ error: "Flow not found" });
-    return flow;
-  });
-
-  fastify.post("/robot/:robotId", async (request, reply) => {
+  // POST /robots/:robotId/flows
+  fastify.post("/robots/:robotId/flows", async (request, reply) => {
     const { robotId } = request.params as { robotId: string };
     const { name, version, nodesJson, edgesJson } = request.body as any;
-    const robot = await prisma.robot.findFirst({ where: { OR: [{ id: robotId }, { slug: robotId }] } });
-    if (!robot) return reply.status(404).send({ error: "Robot not found" });
 
-    const flow = await prisma.flow.create({
-      data: { robotId: robot.id, name, version, nodesJson: nodesJson || [], edgesJson: edgesJson || [] }
-    });
-    return reply.status(201).send(flow);
-  });
-
-  fastify.put("/:flowId", async (request, reply) => {
-    const { flowId } = request.params as { flowId: string };
-    const { name, version, nodesJson, edgesJson, status } = request.body as any;
-
-    const nodes = Array.isArray(nodesJson) ? nodesJson : [];
-    
-    // Validar nós
-    for (const node of nodes) {
-      if (!node.id || !node.type || !node.data?.actionType) {
-        return reply.status(400).send({ error: `Nó inválido detectado. Falta id ou actionType.` });
-      }
-      const validation = validateActionConfig(node.data.actionType, node.data.config || {});
-      if (!validation.valid) {
-        return reply.status(400).send({ 
-          error: `Erro de validação no nó '${node.data.title || node.id}' (${node.data.actionType})`,
-          details: validation.errors 
-        });
-      }
+    if (!name) {
+      return reply.status(400).send({ error: "Nome do fluxo é obrigatório." });
     }
 
+    const createData: any = { name };
+    if (version !== undefined) createData.version = version;
+    if (nodesJson !== undefined) createData.nodesJson = nodesJson;
+    if (edgesJson !== undefined) createData.edgesJson = edgesJson;
+
     try {
-      const flow = await prisma.flow.update({
-        where: { id: flowId },
-        data: { name, version, nodesJson: nodes, edgesJson: edgesJson || [], status }
+      const flow = await FlowsService.createFlow(robotId, createData);
+      return reply.status(201).send(flow);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
+  });
+
+  // GET /flows/:flowId
+  fastify.get("/:flowId", async (request, reply) => {
+    const { flowId } = request.params as { flowId: string };
+    try {
+      return await FlowsService.getFlowById(flowId);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
+  });
+
+  // PUT /flows/:flowId
+  fastify.put("/:flowId", async (request, reply) => {
+    const { flowId } = request.params as { flowId: string };
+    
+    const parseResult = saveFlowSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: "Dados de fluxo inválidos.",
+        details: parseResult.error.errors.map((e) => e.message),
       });
-      return flow;
-    } catch (e) {
-      return reply.status(404).send({ error: "Flow not found or update failed" });
+    }
+
+    const updateData: any = {};
+    if (parseResult.data.name !== undefined) updateData.name = parseResult.data.name;
+    if (parseResult.data.version !== undefined) updateData.version = parseResult.data.version;
+    if (parseResult.data.nodesJson !== undefined) updateData.nodesJson = parseResult.data.nodesJson;
+    if (parseResult.data.edgesJson !== undefined) updateData.edgesJson = parseResult.data.edgesJson;
+    if (parseResult.data.status !== undefined) updateData.status = parseResult.data.status;
+
+    try {
+      const flow = await FlowsService.updateFlow(flowId, updateData);
+      return reply.send(flow);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
+  });
+
+  // POST /flows/:flowId/publish
+  fastify.post("/:flowId/publish", async (request, reply) => {
+    const { flowId } = request.params as { flowId: string };
+    try {
+      const flow = await FlowsService.publishFlow(flowId);
+      return reply.send(flow);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
     }
   });
 };

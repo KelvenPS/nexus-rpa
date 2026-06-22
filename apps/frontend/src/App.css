@@ -8,8 +8,8 @@
 .sidebar {
   width: 260px;
   min-height: 100vh;
-  background: #ffffff;
-  border-right: 1px solid #e2e8f0;
+  background: #203247;
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
   padding: 24px 18px;
   display: flex;
   flex-direction: column;
@@ -21,7 +21,7 @@
   gap: 12px;
   font-size: 20px;
   font-weight: 800;
-  color: #0f172a;
+  color: #ffffff;
   margin-bottom: 32px;
 }
 
@@ -29,11 +29,11 @@
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  background: #1455ff;
+  background: #3157d5;
   color: #ffffff;
   display: grid;
   place-items: center;
-  box-shadow: 0 12px 24px rgba(20, 85, 255, 0.25);
+  box-shadow: 0 12px 24px rgba(49, 87, 213, 0.25);
 }
 
 .sidebar-nav {
@@ -49,18 +49,20 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #64748b;
+  color: #9fb1c7;
   font-weight: 600;
   cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .nav-item.active {
-  background: #eff6ff;
-  color: #1455ff;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 .nav-item:hover {
-  background: #f1f5f9;
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
 }
 
 .user-card {
@@ -70,16 +72,17 @@
   gap: 12px;
   padding: 14px;
   border-radius: 18px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #26384d;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  color: #ffffff;
 }
 
 .avatar {
   width: 42px;
   height: 42px;
   border-radius: 14px;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5edf7;
   display: grid;
   place-items: center;
   font-weight: 800;
@@ -91,8 +94,17 @@
 }
 
 .user-card span {
-  color: #64748b;
+  color: #9fb1c7;
   font-size: 13px;
+}
+
+.sidebar .logout-button {
+  color: #f87171 !important;
+}
+
+.sidebar .logout-button:hover {
+  background: rgba(248, 113, 113, 0.1) !important;
+  color: #f87171 !important;
 }
 
 .main {

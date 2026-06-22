@@ -1,69 +1,90 @@
 import type { FastifyPluginAsync } from "fastify";
-import { prisma } from "../plugins/prisma";
+import { RobotsService } from "../services/robots.service";
+import { createRobotSchema, updateRobotSchema } from "../schemas/robots.schema";
 
 export const robotRoutes: FastifyPluginAsync = async (fastify) => {
+  // Proteger todas as rotas de robôs
+  fastify.addHook("preHandler", fastify.authenticate);
+
   fastify.get("/", async () => {
-    const robots = await prisma.robot.findMany({
-      include: {
-        _count: { select: { flows: true, executions: true } }
-      },
-      orderBy: { updatedAt: 'desc' }
-    });
-    return robots;
+    return RobotsService.listRobots();
   });
 
   fastify.get("/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
-    
-    const robot = await prisma.robot.findFirst({
-      where: { OR: [{ id }, { slug: id }] },
-      include: {
-        flows: {
-          orderBy: { version: 'desc' },
-          take: 5
-        }
-      }
-    });
-
-    if (!robot) {
-      return reply.status(404).send({ error: "Robot not found" });
+    try {
+      return await RobotsService.getRobotById(id);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
     }
+  });
 
-    return robot;
+  fastify.get("/slug/:slug", async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    try {
+      return await RobotsService.getRobotBySlug(slug);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
   });
 
   fastify.post("/", async (request, reply) => {
-    const { name, slug, description, environment, createdById } = request.body as any;
-    
-    // Check if user exists or fallback to first admin
-    let userId = createdById;
-    if (!userId) {
-      const admin = await prisma.user.findFirst({ where: { role: 'ADMIN' } });
-      userId = admin?.id;
+    const parseResult = createRobotSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: "Dados de robô inválidos.",
+        details: parseResult.error.errors.map((e) => e.message),
+      });
     }
 
-    const robot = await prisma.robot.create({
-      data: {
-        name,
-        slug,
-        description,
-        environment,
-        createdById: userId
-      }
-    });
+    const createData: any = {
+      name: parseResult.data.name,
+      slug: parseResult.data.slug,
+    };
+    if (parseResult.data.description !== undefined) createData.description = parseResult.data.description;
+    if (parseResult.data.environment !== undefined) createData.environment = parseResult.data.environment;
+    if (request.user?.id !== undefined) createData.createdById = request.user.id;
 
-    // Criar flow vazio
-    await prisma.flow.create({
-      data: {
-        robotId: robot.id,
-        name: "Fluxo inicial",
-        version: "1.0.0",
-        status: "DRAFT",
-        nodesJson: [],
-        edgesJson: [],
-      }
-    });
+    try {
+      const robot = await RobotsService.createRobot(createData);
+      return reply.status(201).send(robot);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
+  });
 
-    return reply.status(201).send(robot);
+  fastify.put("/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    
+    const parseResult = updateRobotSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: "Dados de atualização inválidos.",
+        details: parseResult.error.errors.map((e) => e.message),
+      });
+    }
+
+    const updateData: any = {};
+    if (parseResult.data.name !== undefined) updateData.name = parseResult.data.name;
+    if (parseResult.data.slug !== undefined) updateData.slug = parseResult.data.slug;
+    if (parseResult.data.description !== undefined) updateData.description = parseResult.data.description;
+    if (parseResult.data.environment !== undefined) updateData.environment = parseResult.data.environment;
+    if (parseResult.data.status !== undefined) updateData.status = parseResult.data.status;
+
+    try {
+      const robot = await RobotsService.updateRobot(id, updateData);
+      return reply.send(robot);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
+  });
+
+  fastify.delete("/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    try {
+      return await RobotsService.deleteRobot(id);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
   });
 };

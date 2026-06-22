@@ -1,41 +1,51 @@
 import type { FastifyPluginAsync } from "fastify";
-import { prisma } from "../plugins/prisma";
+import { AgentsService } from "../services/agents.service";
+import { heartbeatSchema } from "../schemas/agents.schema";
 
 export const agentRoutes: FastifyPluginAsync = async (fastify) => {
+  // Proteger todas as rotas de agents
+  fastify.addHook("preHandler", fastify.authenticate);
+
   fastify.get("/", async () => {
-    return prisma.agent.findMany({
-      orderBy: { updatedAt: 'desc' }
-    });
+    return AgentsService.listAgents();
+  });
+
+  fastify.get("/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    try {
+      return await AgentsService.getAgentById(id);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
   });
 
   fastify.post("/heartbeat", async (request, reply) => {
-    const { 
-      name, hostname, version, os, arch, 
-      cpuUsage, memoryUsage, totalMemoryMb, freeMemoryMb, 
-      capabilities 
-    } = request.body as any;
+    const parseResult = heartbeatSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: "Dados de heartbeat inválidos.",
+        details: parseResult.error.errors.map((e) => e.message),
+      });
+    }
 
-    const agent = await prisma.agent.upsert({
-      where: { hostname },
-      update: {
-        name,
-        lastHeartbeatAt: new Date(),
-        status: "ONLINE",
-        version, os, arch,
-        cpuUsage, memoryUsage, totalMemoryMb, freeMemoryMb,
-        capabilitiesJson: capabilities || []
-      },
-      create: {
-        name,
-        hostname,
-        version, os, arch,
-        cpuUsage, memoryUsage, totalMemoryMb, freeMemoryMb,
-        status: "ONLINE",
-        lastHeartbeatAt: new Date(),
-        capabilitiesJson: capabilities || []
-      }
-    });
+    const heartbeatData: any = {
+      name: parseResult.data.name,
+      hostname: parseResult.data.hostname,
+    };
+    if (parseResult.data.version !== undefined) heartbeatData.version = parseResult.data.version;
+    if (parseResult.data.os !== undefined) heartbeatData.os = parseResult.data.os;
+    if (parseResult.data.arch !== undefined) heartbeatData.arch = parseResult.data.arch;
+    if (parseResult.data.cpuUsage !== undefined) heartbeatData.cpuUsage = parseResult.data.cpuUsage;
+    if (parseResult.data.memoryUsage !== undefined) heartbeatData.memoryUsage = parseResult.data.memoryUsage;
+    if (parseResult.data.totalMemoryMb !== undefined) heartbeatData.totalMemoryMb = parseResult.data.totalMemoryMb;
+    if (parseResult.data.freeMemoryMb !== undefined) heartbeatData.freeMemoryMb = parseResult.data.freeMemoryMb;
+    if (parseResult.data.capabilities !== undefined) heartbeatData.capabilities = parseResult.data.capabilities;
 
-    return reply.send(agent);
+    try {
+      const agent = await AgentsService.heartbeat(heartbeatData);
+      return reply.send(agent);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
   });
 };

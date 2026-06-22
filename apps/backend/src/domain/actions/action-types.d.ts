@@ -1,0 +1,2 @@
+export type ActionType = "start.manual" | "browser.open" | "browser.click" | "browser.type" | "browser.waitForElement" | "control.wait" | "control.condition" | "keyboard.press" | "keyboard.shortcut" | "mouse.click" | "window.focus" | "window.maximize" | "data.setVariable" | "data.query" | "file.read" | "file.write" | "file.export" | "email.send";
+//# sourceMappingURL=action-types.d.ts.map

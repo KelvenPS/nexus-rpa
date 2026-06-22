@@ -1,24 +1,31 @@
 import { PrismaClient, RobotStatus, FlowStatus, UserRole, AgentStatus } from "@prisma/client";
 import { actionRegistry } from "../src/domain/actions/action-registry";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("Seeding database (Nexus RPA v2)...");
 
-  // 1. Create Admin User
+  // 1. Hash password for admin
+  const passwordHash = await bcrypt.hash("admin123", 10);
+
+  // 2. Create Admin User
   const user = await prisma.user.upsert({
     where: { email: "admin@nexusrpa.local" },
-    update: {},
+    update: {
+      passwordHash,
+    },
     create: {
       name: "Administrador",
       email: "admin@nexusrpa.local",
+      passwordHash,
       role: UserRole.ADMIN,
     },
   });
   console.log(`User created: ${user.email}`);
 
-  // 2. Create Initial Empty Robot
+  // 3. Create Initial Empty Robot
   const robot = await prisma.robot.upsert({
     where: { slug: "meu-primeiro-robo" },
     update: {},
@@ -33,7 +40,7 @@ async function main() {
   });
   console.log(`Robot created: ${robot.slug}`);
 
-  // 3. Create Empty Flow
+  // 4. Create Empty Flow
   const existingFlow = await prisma.flow.findFirst({
     where: { robotId: robot.id, version: "1.0.0" }
   });
@@ -54,7 +61,7 @@ async function main() {
     console.log(`Flow already exists: ${existingFlow.id}`);
   }
 
-  // 4. Create ActionDefinitions based on actionRegistry
+  // 5. Create ActionDefinitions based on actionRegistry
   for (const action of actionRegistry) {
     await prisma.actionDefinition.upsert({
       where: { type: action.type },
@@ -70,12 +77,13 @@ async function main() {
         category: action.category,
         description: action.description,
         defaultConfig: action.defaultConfig,
+        isEnabled: true,
       },
     });
   }
   console.log(`Registered ${actionRegistry.length} Action Definitions.`);
 
-  // 5. Create Example Agent
+  // 6. Create Example Agent
   const agent = await prisma.agent.upsert({
     where: { hostname: "local-dev" },
     update: {},

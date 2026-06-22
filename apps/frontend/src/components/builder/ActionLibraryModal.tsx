@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Clock,
   File,
@@ -11,11 +11,9 @@ import {
   Zap,
 } from "lucide-react";
 import {
-  actionCatalog,
   actionCategories,
-  type ActionCatalogEntry,
-  type ActionCategory,
 } from "../../data/actionCatalog";
+import { actionsApi, type ActionCatalogEntry } from "../../api/actions.api";
 
 type FilterTab = "Mais usadas" | "Recentes" | "Favoritas";
 
@@ -46,14 +44,16 @@ export function ActionLibraryModal({
   onSelectAction,
 }: ActionLibraryModalProps) {
   const [search, setSearch] = useState("");
-  const [catalog, setCatalog] = useState<any[]>([]);
+  const [catalog, setCatalog] = useState<ActionCatalogEntry[]>([]);
   const [filterTab, setFilterTab] = useState<FilterTab>("Mais usadas");
   const [activeCategory, setActiveCategory] = useState<string | "Todas">("Todas");
   const [hoveredAction, setHoveredAction] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      actionsApi.getActions().then(setCatalog).catch(console.error);
+      actionsApi.getActions()
+        .then(setCatalog)
+        .catch((err) => console.error("Erro ao carregar catálogo de ações", err));
     }
   }, [isOpen]);
 
@@ -69,7 +69,7 @@ export function ActionLibraryModal({
 
       return matchesSearch && matchesCategory;
     });
-  }, [search, activeCategory]);
+  }, [search, activeCategory, catalog]);
 
   if (!isOpen) return null;
 

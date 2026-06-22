@@ -1,17 +1,15 @@
-import { fetchApi } from "./http";
+import { http } from "./http";
 import type { Flow } from "../types/flow.types";
 
 export const flowsApi = {
-  getFlowsByRobotId: (robotId: string) => fetchApi<Flow[]>(`/flows/robot/${robotId}`),
-  getFlowById: (flowId: string) => fetchApi<Flow>(`/flows/${flowId}`),
-  updateFlow: (flowId: string, data: Partial<Flow>) => 
-    fetchApi<Flow>(`/flows/${flowId}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
-  createFlow: (robotId: string, data: Partial<Flow>) =>
-    fetchApi<Flow>(`/flows/robot/${robotId}`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    })
+  getFlowsByRobotId: async (robotId: string) => 
+    http.get<Flow[]>(`/flows/robots/${robotId}/flows`),
+  getFlowById: async (flowId: string) => 
+    http.get<Flow>(`/flows/${flowId}`),
+  updateFlow: async (flowId: string, data: Partial<Flow>) => 
+    http.put<Flow>(`/flows/${flowId}`, data),
+  createFlow: async (robotId: string, data: Partial<Flow>) =>
+    http.post<Flow>(`/flows/robots/${robotId}/flows`, data),
+  publishFlow: async (flowId: string) =>
+    http.post<Flow>(`/flows/${flowId}/publish`),
 };

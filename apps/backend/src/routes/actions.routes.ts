@@ -1,25 +1,35 @@
 import type { FastifyPluginAsync } from "fastify";
-import { prisma } from "../plugins/prisma";
-import { validateActionConfig } from "../domain/actions/validators";
+import { ActionsService } from "../services/actions.service";
+import { validateActionSchema } from "../schemas/actions.schema";
 
 export const actionRoutes: FastifyPluginAsync = async (fastify) => {
+  // Proteger todas as rotas de ações
+  fastify.addHook("preHandler", fastify.authenticate);
+
   fastify.get("/", async () => {
-    return prisma.actionDefinition.findMany({
-      where: { isEnabled: true },
-      orderBy: { name: 'asc' }
-    });
+    return ActionsService.listActions();
   });
 
   fastify.get("/:type", async (request, reply) => {
     const { type } = request.params as { type: string };
-    const action = await prisma.actionDefinition.findUnique({ where: { type } });
-    if (!action) return reply.status(404).send({ error: "Action not found" });
-    return action;
+    try {
+      return await ActionsService.getActionByType(type);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
   });
 
   fastify.post("/validate", async (request, reply) => {
-    const { type, config } = request.body as any;
-    const result = validateActionConfig(type, config);
+    const parseResult = validateActionSchema.safeParse(request.body);
+    if (!parseResult.success) {
+      return reply.status(400).send({
+        error: "Dados de validação inválidos.",
+        details: parseResult.error.errors.map((e) => e.message),
+      });
+    }
+
+    const { type, config } = parseResult.data;
+    const result = ActionsService.validateAction(type, config);
     return reply.send(result);
   });
 };

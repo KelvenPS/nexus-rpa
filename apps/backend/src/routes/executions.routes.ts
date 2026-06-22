@@ -1,141 +1,79 @@
 import type { FastifyPluginAsync } from "fastify";
-import { prisma } from "../plugins/prisma";
-import { validateActionConfig } from "../domain/actions/validators";
+import { ExecutionsService } from "../services/executions.service";
+import { AgentExecutionService } from "../services/agent-execution.service";
+import { triggerExecutionSchema } from "../schemas/executions.schema";
 
 export const executionRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get("/robot/:robotId", async (request) => {
+  // Proteger todas as rotas de execuções
+  fastify.addHook("preHandler", fastify.authenticate);
+
+  // GET /executions (lista geral)
+  fastify.get("/", async (request) => {
+    const { robotId, status } = request.query as { robotId?: string; status?: string };
+    const filters: { robotId?: string; status?: string } = {};
+    if (robotId) filters.robotId = robotId;
+    if (status) filters.status = status;
+    return ExecutionsService.listAll(filters);
+  });
+
+  // GET /robots/:robotId/executions
+  fastify.get("/robots/:robotId/executions", async (request, reply) => {
     const { robotId } = request.params as { robotId: string };
-    return prisma.execution.findMany({
-      where: { robotId },
-      orderBy: { createdAt: 'desc' },
-      take: 20
-    });
+    try {
+      return await ExecutionsService.listExecutionsByRobot(robotId);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
   });
 
-  fastify.post("/flow/:flowId", async (request, reply) => {
+  // POST /flows/:flowId/executions
+  fastify.post("/flows/:flowId/executions", async (request, reply) => {
     const { flowId } = request.params as { flowId: string };
-    const { agentName } = request.body as any || { agentName: "SRV-RPA" };
-
-    const flow = await prisma.flow.findUnique({ where: { id: flowId } });
-    if (!flow) return reply.status(404).send({ error: "Flow not found" });
-
-    const nodes = Array.isArray(flow.nodesJson) ? flow.nodesJson : [];
-    if (nodes.length === 0) {
-      return reply.status(400).send({ error: "Não é possível executar um fluxo vazio." });
-    }
-
-    // 1. Criar Execution com status RUNNING
-    const execution = await prisma.execution.create({
-      data: {
-        robotId: flow.robotId,
-        flowId: flow.id,
-        status: "RUNNING",
-        agentName,
-        startedAt: new Date(),
-      }
-    });
-
-    await prisma.executionLog.create({
-      data: {
-        executionId: execution.id,
-        status: "INFO",
-        message: "Execução iniciada pelo sistema.",
-      }
-    });
-
-    const executionStartTime = Date.now();
-    let hasError = false;
-
-    // 4. Percorrer nodes (simples array loop por enquanto em vez de grafo complexo)
-    for (const node of nodes) {
-      const nodeStart = Date.now();
-      const actionType = node.data?.actionType || "unknown";
-      
-      await prisma.executionLog.create({
-        data: {
-          executionId: execution.id,
-          nodeId: node.id,
-          nodeTitle: node.data?.title || "Nó Desconhecido",
-          actionType,
-          status: "INFO",
-          message: `Iniciando ação: ${node.data?.title || actionType}`,
-        }
-      });
-
-      // Validar
-      const validation = validateActionConfig(actionType, node.data?.config || {});
-      if (!validation.valid) {
-        hasError = true;
-        await prisma.executionLog.create({
-          data: {
-            executionId: execution.id,
-            nodeId: node.id,
-            nodeTitle: node.data?.title,
-            actionType,
-            status: "ERROR",
-            message: `Falha na validação: ${validation.errors.join(", ")}`,
-            durationMs: Date.now() - nodeStart,
-          }
-        });
-        break; // Para a execução
-      }
-
-      // Simular tempo da ação real
-      await new Promise(res => setTimeout(res, Math.floor(Math.random() * 800) + 200));
-
-      await prisma.executionLog.create({
-        data: {
-          executionId: execution.id,
-          nodeId: node.id,
-          nodeTitle: node.data?.title,
-          actionType,
-          status: "SUCCESS",
-          message: `Ação concluída com sucesso.`,
-          durationMs: Date.now() - nodeStart,
-        }
-      });
-    }
-
-    // 6. Finalizar
-    const totalDurationMs = Date.now() - executionStartTime;
     
-    await prisma.executionLog.create({
-      data: {
-        executionId: execution.id,
-        status: hasError ? "ERROR" : "SUCCESS",
-        message: hasError ? "Execução interrompida com erros." : "Execução finalizada com sucesso.",
-      }
-    });
+    const parseResult = triggerExecutionSchema.safeParse(request.body);
+    const agentName = parseResult.success && parseResult.data.agentName ? parseResult.data.agentName : "SRV-RPA";
+    const mode = parseResult.success ? parseResult.data.mode : "simulate";
 
-    const finalExecution = await prisma.execution.update({
-      where: { id: execution.id },
-      data: {
-        status: hasError ? "ERROR" : "SUCCESS",
-        finishedAt: new Date(),
-        durationMs: totalDurationMs,
-        errorMessage: hasError ? "Falha na validação de ações do fluxo." : null,
+    try {
+      if (mode === "queue") {
+        const execution = await AgentExecutionService.createQueued(flowId);
+        return reply.status(201).send(execution);
       }
-    });
-
-    return reply.status(201).send(finalExecution);
+      const execution = await ExecutionsService.triggerExecution(flowId, agentName);
+      return reply.status(201).send(execution);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
   });
 
+  // GET /executions/:executionId
   fastify.get("/:executionId", async (request, reply) => {
     const { executionId } = request.params as { executionId: string };
-    const execution = await prisma.execution.findUnique({
-      where: { id: executionId },
-      include: { logs: { orderBy: { createdAt: 'asc' } } }
-    });
-    if (!execution) return reply.status(404).send({ error: "Execution not found" });
-    return execution;
+    try {
+      return await ExecutionsService.getExecutionById(executionId);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
   });
-  
+
+  // GET /executions/:executionId/logs
   fastify.get("/:executionId/logs", async (request, reply) => {
     const { executionId } = request.params as { executionId: string };
-    const logs = await prisma.executionLog.findMany({
-      where: { executionId },
-      orderBy: { createdAt: 'asc' }
-    });
-    return logs;
+    try {
+      return await ExecutionsService.getExecutionLogs(executionId);
+    } catch (e: any) {
+      return reply.status(404).send({ error: e.message });
+    }
+  });
+
+  // POST /executions/:executionId/cancel
+  fastify.post("/:executionId/cancel", async (request, reply) => {
+    const { executionId } = request.params as { executionId: string };
+    try {
+      const execution = await ExecutionsService.cancelExecution(executionId);
+      return reply.send(execution);
+    } catch (e: any) {
+      return reply.status(400).send({ error: e.message });
+    }
   });
 };

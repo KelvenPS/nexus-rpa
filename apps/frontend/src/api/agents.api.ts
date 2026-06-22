@@ -21,5 +21,8 @@ export interface Agent {
 export const agentsApi = {
   getAgents: async (): Promise<Agent[]> => {
     return http.get<Agent[]>("/agents");
+  },
+  getAgentById: async (id: string): Promise<Agent> => {
+    return http.get<Agent>(`/agents/${id}`);
   }
 };

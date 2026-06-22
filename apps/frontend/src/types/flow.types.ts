@@ -8,18 +8,34 @@ export type RpaNodeCategory =
   | "control"
   | "desktop"
   | "data"
-  | "file";
+  | "file"
+  | "email"
+  | "system"
+  | string;
 
 export type RpaActionType =
   | "start"
+  | "start.manual"
   | "browser.open"
+  | "browser.click"
+  | "browser.type"
+  | "browser.waitForElement"
   | "control.wait"
+  | "control.condition"
   | "keyboard.press"
   | "keyboard.shortcut"
+  | "keyboard.type"
+  | "mouse.click"
   | "window.focus"
   | "window.maximize"
+  | "screenshot.capture"
+  | "data.setVariable"
   | "data.query"
-  | "file.export";
+  | "file.read"
+  | "file.write"
+  | "file.export"
+  | "email.send"
+  | string;
 
 export type RpaNodeData = {
   title: string;
@@ -30,11 +46,13 @@ export type RpaNodeData = {
   status: RpaNodeStatus;
   duration?: string;
   config?: Record<string, unknown>;
+  validationError?: boolean;
   retry?: {
     enabled: boolean;
     attempts: number;
     intervalMs: number;
   };
+  timeoutMs?: number;
   onError?: {
     strategy: "stop" | "continue" | "retry" | "go_to_node";
     targetNodeId?: string;
